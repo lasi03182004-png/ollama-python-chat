@@ -343,3 +343,5 @@ except ollama.ResponseError as e:
   if e.status_code == 404:
     ollama.pull(model)
 ```
+#   o l l a m a - p y t h o n - c h a t  
+ 
