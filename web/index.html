@@ -1,0 +1,1154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ollama Chat</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #101113;
+      color: #f3f4f6;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; scrollbar-width: none; -ms-overflow-style: none; }
+    *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    body { height: 100vh; margin: 0; overflow: hidden; }
+    button { font: inherit; }
+    .layout { display: flex; height: 100vh; min-height: 0; overflow: hidden; }
+    .sidebar { position: relative; display: flex; flex: 0 0 265px; width: 265px; height: 100vh; min-width: 220px; max-width: 520px; min-height: 0; flex-direction: column; overflow: hidden; border-right: 1px solid #292b30; background: #151619; }
+    .sidebar-fixed { z-index: 4; display: flex; flex: 0 0 auto; flex-direction: column; gap: 25px; padding: 22px 15px 0; background: #151619; }
+    .sidebar-scroll { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; gap: 25px; overflow-y: auto; overscroll-behavior: contain; padding: 25px 15px 22px; }
+    .sidebar-resizer { position: absolute; z-index: 5; top: 0; right: -5px; bottom: 0; width: 10px; padding: 0; border: 0; background: transparent; cursor: col-resize; touch-action: none; }
+    .sidebar-resizer::after { position: absolute; top: 0; right: 4px; bottom: 0; width: 1px; background: transparent; content: ""; }
+    .sidebar-resizer:hover::after, .sidebar-resizer:focus-visible::after, body.sidebar-resizing .sidebar-resizer::after { background: #747780; }
+    .sidebar-resizer:focus-visible { outline: none; }
+    body.sidebar-resizing { cursor: col-resize; user-select: none; }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px; }
+    .mark { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 11px; background: #c5f36b; color: #171a10; font-size: 18px; font-weight: 800; }
+    .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+    .brand-caption { margin-top: 3px; color: #888c95; font-size: 11px; }
+    .new-chat { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 9px; width: 100%; padding: 11px; border: 1px solid #3b3e43; border-radius: 11px; background: #222429; color: #f2f3f4; cursor: pointer; font-size: 13px; font-weight: 600; transition: background .15s, border-color .15s; }
+    .new-chat:hover { border-color: #60636a; background: #2a2c31; }
+    .new-chat span { color: #c5f36b; font-size: 19px; line-height: 14px; }
+    .section-label { margin: 0 9px 9px; color: #858991; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .chat-search { display: flex; min-height: 38px; align-items: center; gap: 9px; padding: 0 10px; border: 1px solid #34363c; border-radius: 10px; background: #1b1c20; color: #858991; }
+    .chat-search:focus-within { border-color: #60636a; }
+    .chat-search svg { flex: 0 0 16px; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.7; }
+    .chat-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #f3f4f6; font: inherit; font-size: 12px; }
+    .chat-search input::placeholder { color: #858991; }
+    #model-list { display: flex; flex-direction: column; gap: 4px; }
+    .model-button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 11px; border: 0; border-radius: 9px; background: transparent; color: #b6b8bf; cursor: pointer; text-align: left; transition: background .15s, color .15s; }
+    .model-button:hover { background: #202125; color: #fff; }
+    .model-button.active { background: #292b30; color: #f7f8f8; }
+    .model-dot { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: #777b83; }
+    .model-button.active .model-dot { background: #c5f36b; box-shadow: 0 0 9px #c5f36666; }
+    .model-name { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    #pinned-chat-list, #chat-list, #archived-chat-list { display: flex; flex-direction: column; gap: 3px; }
+    .recent-chat-row { position: relative; display: flex; align-items: center; border-radius: 9px; color: #b6b8bf; }
+    .recent-chat-row:hover, .recent-chat-row:focus-within, .recent-chat-row.active { background: #202125; color: #fff; }
+    .recent-chat { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; padding: 9px 11px; border: 0; border-radius: 9px; background: transparent; color: inherit; cursor: pointer; text-align: left; }
+    .recent-chat.active { color: #f7f8f8; }
+    .recent-title { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .recent-chat-meta { overflow: hidden; color: #858991; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .recent-chat-menu-toggle { display: grid; flex: 0 0 28px; width: 28px; height: 28px; margin-right: 5px; place-items: center; border: 0; border-radius: 7px; background: transparent; color: inherit; cursor: pointer; opacity: 0; }
+    .recent-chat-row:hover .recent-chat-menu-toggle, .recent-chat-row:focus-within .recent-chat-menu-toggle, .recent-chat-menu-toggle[aria-expanded="true"] { opacity: 1; }
+    .recent-chat-menu-toggle:hover, .recent-chat-menu-toggle:focus-visible { background: #383a40; outline: none; }
+    .recent-chat-menu { position: fixed; z-index: 1000; top: 0; display: none; width: 220px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 6px; border: 1px solid #3a3b40; border-radius: 15px; background: #292a2e; box-shadow: 0 14px 36px #0008; }
+    .recent-chat-menu.open { display: flex; flex-direction: column; }
+    .chat-menu-item { display: flex; min-height: 38px; align-items: center; gap: 10px; padding: 0 9px; border: 0; border-radius: 10px; background: transparent; color: #f0f0f1; cursor: pointer; text-align: left; font-size: 13px; }
+    .chat-menu-item:hover, .chat-menu-item:focus-visible { background: #414247; outline: none; }
+    .chat-menu-icon { display: grid; width: 17px; place-items: center; color: #e0e1e3; font-size: 16px; }
+    .chat-menu-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
+    .chat-menu-shortcut { margin-left: auto; color: #a0a1a5; font-size: 11px; }
+    .chat-menu-item.danger { color: #ff777e; }
+    .chat-menu-item.danger .chat-menu-icon { color: inherit; }
+    .chat-menu-item:disabled { cursor: not-allowed; opacity: .45; }
+    .project-menu { position: relative; }
+    .project-submenu { position: absolute; z-index: 21; top: 0; left: calc(100% + 5px); display: none; min-width: 175px; max-height: 220px; overflow-y: auto; padding: 6px; border: 1px solid #3a3b40; border-radius: 12px; background: #292a2e; box-shadow: 0 14px 36px #0008; }
+    .project-menu.open .project-submenu { display: flex; flex-direction: column; }
+    .project-submenu .chat-menu-item { min-height: 34px; }
+    .menu-divider { height: 1px; margin: 4px 5px; background: #414247; }
+    .sidebar-footer { margin-top: auto; padding: 13px 9px 0; border-top: 1px solid #292b30; color: #838790; font-size: 11px; line-height: 1.6; }
+    .storage-status { color: #ff9a9a; font-size: 11px; line-height: 1.5; }
+    .main { display: flex; flex: 1; width: 0; height: 100vh; min-width: 0; min-height: 0; flex-direction: column; align-items: center; overflow: hidden; padding: 0 30px 18px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; width: min(790px, 100%); min-height: 68px; border-bottom: 1px solid #292b30; }
+    .current-model { overflow: hidden; color: #dfe0e3; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .local-badge { flex: 0 0 auto; padding: 5px 8px; border: 1px solid #303238; border-radius: 20px; color: #9da1aa; font-size: 10px; }
+    #messages { display: flex; width: min(790px, 100%); min-height: 0; flex: 1; flex-direction: column; gap: 19px; overflow-y: auto; overscroll-behavior: contain; padding: 30px 0; }
+    .welcome { margin: auto; max-width: 460px; padding: 25px 10px; text-align: center; }
+    .welcome-mark { display: grid; width: 48px; height: 48px; margin: 0 auto 20px; place-items: center; border: 1px solid #35383d; border-radius: 16px; background: #1c1e22; color: #c5f36b; font-size: 23px; }
+    .welcome h1 { margin: 0 0 9px; font-size: 26px; letter-spacing: -.045em; }
+    .welcome p { margin: 0; color: #9da1aa; line-height: 1.6; }
+    .message { display: flex; gap: 12px; align-items: flex-start; }
+    .avatar { display: grid; flex: 0 0 30px; width: 30px; height: 30px; place-items: center; border-radius: 10px; background: #27292e; color: #c5f36b; font-size: 11px; font-weight: 700; }
+    .message.user .avatar { background: #34363c; color: #f3f4f6; }
+    .bubble { padding: 4px 0; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .message.error .bubble { color: #ff9a9a; }
+    .composer { display: flex; width: min(790px, 100%); flex: 0 0 auto; align-items: flex-end; gap: 10px; padding: 11px; border: 1px solid #36383e; border-radius: 16px; background: #1b1c20; box-shadow: 0 12px 40px #0003; }
+    textarea { flex: 1; resize: none; max-height: 160px; min-height: 28px; padding: 5px 3px; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; line-height: 1.5; }
+    textarea::placeholder { color: #858992; }
+    .send { display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; border: 0; border-radius: 11px; background: #c5f36b; color: #171a10; cursor: pointer; font-size: 20px; font-weight: 700; }
+    .send:disabled { cursor: wait; opacity: .55; }
+    .hint { margin: 9px 0 0; color: #777b83; font-size: 11px; text-align: center; }
+    .empty-models { padding: 9px; color: #9da1aa; font-size: 12px; line-height: 1.6; }
+    .password-dialog { width: min(390px, calc(100vw - 32px)); padding: 0; border: 1px solid #41434a; border-radius: 16px; background: #202125; color: #f3f4f6; box-shadow: 0 20px 70px #000a; }
+    .password-dialog::backdrop { background: #0009; backdrop-filter: blur(3px); }
+    .password-form { display: flex; flex-direction: column; gap: 15px; padding: 22px; }
+    .password-form h2 { margin: 0; font-size: 18px; }
+    .password-description { margin: -7px 0 0; color: #a4a6ad; font-size: 13px; line-height: 1.5; }
+    .password-field { display: flex; flex-direction: column; gap: 7px; color: #c9cbd0; font-size: 12px; }
+    .password-field[hidden] { display: none; }
+    .password-field input { width: 100%; padding: 10px 11px; border: 1px solid #46484f; border-radius: 9px; outline: none; background: #151619; color: #f3f4f6; font: inherit; }
+    .password-field input:focus { border-color: #9fbf5f; box-shadow: 0 0 0 2px #c5f36b33; }
+    .show-password { display: flex; align-items: center; gap: 8px; color: #c9cbd0; font-size: 12px; cursor: pointer; }
+    .show-password input { width: 14px; height: 14px; margin: 0; accent-color: #c5f36b; }
+    .password-error { min-height: 16px; margin: -8px 0 0; color: #ff9a9a; font-size: 12px; }
+    .password-actions { display: flex; justify-content: flex-end; gap: 9px; }
+    .password-actions button { padding: 9px 13px; border: 1px solid #45474d; border-radius: 9px; background: #2b2d32; color: #f3f4f6; cursor: pointer; }
+    .password-actions button[type="submit"] { border-color: #c5f36b; background: #c5f36b; color: #171a10; font-weight: 700; }
+    .password-actions button:disabled { cursor: wait; opacity: .6; }
+    @media (max-width: 700px) {
+      .layout { flex-direction: column; }
+      .sidebar { flex: 0 0 auto; width: auto; height: auto; max-height: 40vh; min-width: 0; max-width: none; border-right: 0; border-bottom: 1px solid #292b30; }
+      .sidebar-fixed { gap: 14px; padding: 13px 14px 0; }
+      .sidebar-scroll { gap: 14px; padding: 14px 14px 13px; }
+      .sidebar-resizer { display: none; }
+      .brand { display: none; }
+      .new-chat { width: auto; align-self: flex-start; padding: 9px 12px; }
+      .section-label { margin: 0 0 7px; }
+      #model-list { flex-direction: row; overflow-x: auto; padding-bottom: 2px; }
+      .model-button { flex: 0 0 auto; width: auto; max-width: 190px; padding: 9px 10px; }
+      .recent-chat { flex: 0 0 auto; width: min(210px, 60vw); }
+      .recent-chat-menu-toggle { opacity: 1; }
+      .project-submenu { top: calc(100% + 5px); right: 0; left: auto; }
+      .sidebar-footer { display: none; }
+      .main { height: auto; padding: 0 16px 14px; }
+      .topbar { min-height: 54px; }
+      #messages { padding: 22px 0; }
+      .welcome h1 { font-size: 23px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <button class="sidebar-resizer" id="sidebar-resizer" type="button" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin="220" aria-valuemax="520" tabindex="0"></button>
+      <div class="sidebar-fixed">
+        <div class="brand">
+          <div class="mark" aria-hidden="true">O</div>
+          <div>
+            <div class="brand-name">Ollama Chat</div>
+            <div class="brand-caption">Your local AI workspace</div>
+          </div>
+        </div>
+        <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">+</span> New chat</button>
+      </div>
+      <div class="sidebar-scroll">
+      <section aria-labelledby="models-label">
+        <h2 class="section-label" id="models-label">Installed models</h2>
+        <nav id="model-list" aria-label="Installed models">
+          <div class="empty-models">Loading models...</div>
+        </nav>
+      </section>
+      <label class="chat-search" for="chat-search">
+        <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
+        <input id="chat-search" type="search" placeholder="Search chats" autocomplete="off" aria-label="Search chats">
+      </label>
+      <section aria-labelledby="pinned-chats-label">
+        <h2 class="section-label" id="pinned-chats-label">Pinned chats</h2>
+        <nav id="pinned-chat-list" aria-label="Pinned chats"></nav>
+      </section>
+      <section aria-labelledby="chats-label">
+        <h2 class="section-label" id="chats-label">Recent chats</h2>
+        <nav id="chat-list" aria-label="Recent chats"></nav>
+      </section>
+      <section aria-labelledby="archived-chats-label">
+        <h2 class="section-label" id="archived-chats-label">Archived chats</h2>
+        <nav id="archived-chat-list" aria-label="Archived chats"></nav>
+      </section>
+      <div class="sidebar-footer">
+        <div id="storage-status" class="storage-status" role="status"></div>
+        Chats run locally through Ollama on this computer.
+      </div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="current-model" id="current-model">Loading models...</div>
+        <div class="local-badge">● &nbsp;Local</div>
+      </header>
+      <section id="messages" aria-live="polite"></section>
+      <form class="composer" id="chat-form">
+        <textarea id="prompt" rows="1" placeholder="Message Ollama..." aria-label="Message Ollama"></textarea>
+        <button class="send" id="send" type="submit" aria-label="Send message" title="Send">↑</button>
+      </form>
+      <p class="hint">Enter to send · Shift + Enter for a new line</p>
+    </main>
+  </div>
+  <dialog class="password-dialog" id="password-dialog" aria-labelledby="password-title" aria-describedby="password-description">
+    <form class="password-form" id="password-form">
+      <h2 id="password-title">Lock chat</h2>
+      <p class="password-description" id="password-description"></p>
+      <label class="password-field" for="chat-password">Password
+        <input id="chat-password" type="password" minlength="4" autocomplete="new-password" required>
+      </label>
+      <label class="password-field" id="confirm-password-field" for="confirm-chat-password">Confirm password
+        <input id="confirm-chat-password" type="password" minlength="4" autocomplete="new-password" required>
+      </label>
+      <label class="show-password"><input id="show-chat-passwords" type="checkbox"> Show password</label>
+      <p class="password-error" id="password-error" role="alert"></p>
+      <div class="password-actions">
+        <button id="cancel-password" type="button">Cancel</button>
+        <button id="submit-password" type="submit">Lock chat</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    const STORAGE_KEY = 'ollama-web-chat-v1';
+    const SIDEBAR_WIDTH_KEY = 'ollama-web-chat-sidebar-width-v1';
+    const DEFAULT_SIDEBAR_WIDTH = 265;
+    const MIN_SIDEBAR_WIDTH = 220;
+    const MAX_SIDEBAR_WIDTH = 520;
+    const PASSWORD_ITERATIONS = 310000;
+    const form = document.querySelector('#chat-form');
+    const input = document.querySelector('#prompt');
+    const send = document.querySelector('#send');
+    const messagesElement = document.querySelector('#messages');
+    const modelList = document.querySelector('#model-list');
+    const pinnedChatList = document.querySelector('#pinned-chat-list');
+    const chatList = document.querySelector('#chat-list');
+    const archivedChatList = document.querySelector('#archived-chat-list');
+    const chatSearchInput = document.querySelector('#chat-search');
+    const sidebar = document.querySelector('.sidebar');
+    const sidebarResizer = document.querySelector('#sidebar-resizer');
+    const passwordDialog = document.querySelector('#password-dialog');
+    const passwordForm = document.querySelector('#password-form');
+    const passwordInput = document.querySelector('#chat-password');
+    const confirmPasswordField = document.querySelector('#confirm-password-field');
+    const confirmPasswordInput = document.querySelector('#confirm-chat-password');
+    const showPasswordsInput = document.querySelector('#show-chat-passwords');
+    const passwordTitle = document.querySelector('#password-title');
+    const passwordDescription = document.querySelector('#password-description');
+    const passwordError = document.querySelector('#password-error');
+    const passwordSubmit = document.querySelector('#submit-password');
+    const currentModelLabel = document.querySelector('#current-model');
+    const storageStatus = document.querySelector('#storage-status');
+    let models = [];
+    let selectedModel = '';
+    let conversations = [];
+    let currentConversationId = null;
+    let isSending = false;
+    let activeMenuTrigger = null;
+    let activeMenuElement = null;
+    let activePasswordConversation = null;
+    let activePasswordMode = null;
+    let legacyLocksMigrated = false;
+
+    function setPasswordsVisible(visible) {
+      passwordInput.type = visible ? 'text' : 'password';
+      confirmPasswordInput.type = visible ? 'text' : 'password';
+    }
+    let sidebarWidth = DEFAULT_SIDEBAR_WIDTH;
+    let resizePointerId = null;
+    let resizeStartX = 0;
+    let resizeStartWidth = 0;
+
+    function clampSidebarWidth(width) {
+      return Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, width));
+    }
+
+    function applySidebarWidth(width) {
+      sidebarWidth = clampSidebarWidth(width);
+      if (window.matchMedia('(max-width: 700px)').matches) {
+        sidebar.style.flexBasis = '';
+      } else {
+        sidebar.style.flexBasis = `${sidebarWidth}px`;
+      }
+      sidebarResizer.setAttribute('aria-valuenow', String(Math.round(sidebarWidth)));
+    }
+
+    function saveSidebarWidth() {
+      try {
+        localStorage.setItem(SIDEBAR_WIDTH_KEY, String(Math.round(sidebarWidth)));
+      } catch (error) {
+        console.error('Could not save sidebar width.', error);
+        storageStatus.textContent = 'Sidebar width could not be saved in this browser.';
+      }
+    }
+
+    try {
+      const savedSidebarWidth = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY));
+      if (Number.isFinite(savedSidebarWidth) && savedSidebarWidth > 0) {
+        sidebarWidth = clampSidebarWidth(savedSidebarWidth);
+      }
+    } catch (error) {
+      console.error('Could not load sidebar width.', error);
+      storageStatus.textContent = 'Could not load the saved sidebar width.';
+    }
+    applySidebarWidth(sidebarWidth);
+
+    sidebarResizer.addEventListener('pointerdown', (event) => {
+      if (window.matchMedia('(max-width: 700px)').matches) return;
+      event.preventDefault();
+      resizePointerId = event.pointerId;
+      resizeStartX = event.clientX;
+      resizeStartWidth = sidebar.getBoundingClientRect().width;
+      sidebarResizer.setPointerCapture(event.pointerId);
+      document.body.classList.add('sidebar-resizing');
+    });
+    sidebarResizer.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== resizePointerId) return;
+      applySidebarWidth(resizeStartWidth + event.clientX - resizeStartX);
+    });
+    function finishSidebarResize(event) {
+      if (event.pointerId !== resizePointerId) return;
+      resizePointerId = null;
+      document.body.classList.remove('sidebar-resizing');
+      saveSidebarWidth();
+    }
+    sidebarResizer.addEventListener('pointerup', finishSidebarResize);
+    sidebarResizer.addEventListener('pointercancel', finishSidebarResize);
+    sidebarResizer.addEventListener('keydown', (event) => {
+      let nextWidth = sidebarWidth;
+      if (event.key === 'ArrowLeft') nextWidth -= 20;
+      else if (event.key === 'ArrowRight') nextWidth += 20;
+      else if (event.key === 'Home') nextWidth = MIN_SIDEBAR_WIDTH;
+      else if (event.key === 'End') nextWidth = MAX_SIDEBAR_WIDTH;
+      else return;
+      event.preventDefault();
+      applySidebarWidth(nextWidth);
+      saveSidebarWidth();
+    });
+    window.addEventListener('resize', () => applySidebarWidth(sidebarWidth));
+
+    function loadSavedState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return { conversations: [], activeId: null };
+        const state = JSON.parse(saved);
+        if (!state || !Array.isArray(state.conversations)) {
+          throw new Error('Saved chat history has an invalid format.');
+        }
+        const validConversations = state.conversations.filter((conversation) =>
+          conversation
+          && typeof conversation.id === 'string'
+          && typeof conversation.title === 'string'
+          && typeof conversation.model === 'string'
+          && Number.isFinite(conversation.updatedAt)
+          && (conversation.pinned === undefined || typeof conversation.pinned === 'boolean')
+          && (conversation.archived === undefined || typeof conversation.archived === 'boolean')
+          && (conversation.locked === undefined || typeof conversation.locked === 'boolean')
+          && (conversation.project === undefined || typeof conversation.project === 'string')
+          && (conversation.passwordSalt === undefined || typeof conversation.passwordSalt === 'string')
+          && (conversation.passwordIv === undefined || typeof conversation.passwordIv === 'string')
+          && (conversation.encryptedData === undefined || typeof conversation.encryptedData === 'string')
+          && Array.isArray(conversation.messages)
+          && conversation.messages.every((message) =>
+            message
+            && ['user', 'assistant'].includes(message.role)
+            && typeof message.content === 'string'
+          )
+        );
+        for (const conversation of validConversations) {
+          if (conversation.locked && !conversation.passwordSalt && !conversation.passwordIv && !conversation.encryptedData) {
+            conversation.locked = false;
+            delete conversation.passwordSalt;
+            delete conversation.passwordIv;
+            delete conversation.encryptedData;
+            legacyLocksMigrated = true;
+          }
+        }
+        return { conversations: validConversations, activeId: state.activeId };
+      } catch (error) {
+        console.error('Could not load saved chats.', error);
+        storageStatus.textContent = 'Could not load saved chats from this browser.';
+        return { conversations: [], activeId: null };
+      }
+    }
+
+    function saveState(nextConversations = conversations, activeId = currentConversationId) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          conversations: nextConversations,
+          activeId,
+        }));
+        storageStatus.textContent = '';
+        return true;
+      } catch (error) {
+        console.error('Could not save chat history.', error);
+        storageStatus.textContent = 'Chat history could not be saved in this browser.';
+        return false;
+      }
+    }
+
+    const savedState = loadSavedState();
+    conversations = savedState.conversations;
+    currentConversationId = conversations.some((conversation) => conversation.id === savedState.activeId && !conversation.locked)
+      ? savedState.activeId
+      : (conversations.find((conversation) => !conversation.locked && !conversation.archived)?.id || null);
+    if (legacyLocksMigrated) {
+      saveState();
+      storageStatus.textContent = 'Previous chat locks had no password. Lock those chats again to protect them.';
+    }
+
+    function getCurrentConversation() {
+      return conversations.find((conversation) => conversation.id === currentConversationId);
+    }
+
+    function bytesToBase64(bytes) {
+      let binary = '';
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      }
+      return btoa(binary);
+    }
+
+    function base64ToBytes(value) {
+      const binary = atob(value);
+      return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    }
+
+    async function deriveChatKey(password, salt) {
+      if (!window.crypto.subtle) {
+        throw new Error('Password-protected chats require a secure browser context such as localhost or HTTPS.');
+      }
+      const material = await window.crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(password),
+        'PBKDF2',
+        false,
+        ['deriveKey'],
+      );
+      return window.crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt, iterations: PASSWORD_ITERATIONS, hash: 'SHA-256' },
+        material,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt'],
+      );
+    }
+
+    function showPasswordDialog(conversation, mode) {
+      activePasswordConversation = conversation;
+      activePasswordMode = mode;
+      passwordTitle.textContent = mode === 'lock' ? 'Lock chat' : 'Unlock chat';
+      passwordDescription.textContent = mode === 'lock'
+        ? 'Set a password with at least 4 characters. The chat is encrypted in this browser.'
+        : 'Enter this chat’s password to decrypt and open it.';
+      passwordInput.autocomplete = mode === 'lock' ? 'new-password' : 'current-password';
+      passwordInput.value = '';
+      confirmPasswordInput.value = '';
+      showPasswordsInput.checked = false;
+      setPasswordsVisible(false);
+      confirmPasswordField.hidden = mode !== 'lock';
+      confirmPasswordInput.required = mode === 'lock';
+      passwordSubmit.textContent = mode === 'lock' ? 'Lock chat' : 'Unlock chat';
+      passwordSubmit.disabled = false;
+      passwordError.textContent = '';
+      passwordDialog.showModal();
+      passwordInput.focus();
+    }
+
+    document.querySelector('#cancel-password').addEventListener('click', () => passwordDialog.close());
+    showPasswordsInput.addEventListener('change', () => {
+      setPasswordsVisible(showPasswordsInput.checked);
+    });
+    passwordDialog.addEventListener('close', () => {
+      passwordForm.reset();
+      setPasswordsVisible(false);
+      activePasswordConversation = null;
+      activePasswordMode = null;
+    });
+
+    passwordForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const conversation = activePasswordConversation;
+      const mode = activePasswordMode;
+      const password = passwordInput.value;
+      if (!conversation || !mode) return;
+      if (password.length < 4) {
+        passwordError.textContent = 'Password must be at least 4 characters.';
+        return;
+      }
+      if (mode === 'lock' && password !== confirmPasswordInput.value) {
+        passwordError.textContent = 'The passwords do not match.';
+        confirmPasswordInput.focus();
+        return;
+      }
+
+      passwordSubmit.disabled = true;
+      passwordError.textContent = '';
+      try {
+        if (mode === 'lock') {
+          const salt = window.crypto.getRandomValues(new Uint8Array(16));
+          const iv = window.crypto.getRandomValues(new Uint8Array(12));
+          const key = await deriveChatKey(password, salt);
+          const privateData = {
+            title: conversation.title,
+            model: conversation.model,
+            messages: conversation.messages,
+            project: conversation.project,
+          };
+          const encrypted = await window.crypto.subtle.encrypt(
+            { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(conversation.id) },
+            key,
+            new TextEncoder().encode(JSON.stringify(privateData)),
+          );
+          const lockedConversation = {
+            ...conversation,
+            title: 'Locked chat',
+            model: '',
+            messages: [],
+            locked: true,
+            passwordSalt: bytesToBase64(salt),
+            passwordIv: bytesToBase64(iv),
+            encryptedData: bytesToBase64(new Uint8Array(encrypted)),
+          };
+          delete lockedConversation.project;
+          const nextConversations = conversations.map((item) =>
+            item.id === conversation.id ? lockedConversation : item
+          );
+          const nextActiveId = currentConversationId === conversation.id ? null : currentConversationId;
+          if (!saveState(nextConversations, nextActiveId)) {
+            throw new Error('Could not save the encrypted chat. Check available browser storage and try again.');
+          }
+          conversations = nextConversations;
+          currentConversationId = nextActiveId;
+          renderRecentChats();
+          renderConversation();
+          renderModels();
+          updateComposerState();
+        } else {
+          let plaintext;
+          try {
+            const salt = base64ToBytes(conversation.passwordSalt);
+            const iv = base64ToBytes(conversation.passwordIv);
+            const key = await deriveChatKey(password, salt);
+            plaintext = await window.crypto.subtle.decrypt(
+              { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(conversation.id) },
+              key,
+              base64ToBytes(conversation.encryptedData),
+            );
+          } catch (error) {
+            if (error.name === 'OperationError' || error.name === 'InvalidCharacterError') {
+              passwordError.textContent = 'Incorrect password or damaged locked chat.';
+              passwordInput.value = '';
+              passwordInput.focus();
+              return;
+            }
+            throw error;
+          }
+
+          const privateData = JSON.parse(new TextDecoder().decode(plaintext));
+          if (
+            !privateData
+            || typeof privateData.title !== 'string'
+            || typeof privateData.model !== 'string'
+            || !Array.isArray(privateData.messages)
+            || !privateData.messages.every((message) =>
+              message
+              && ['user', 'assistant'].includes(message.role)
+              && typeof message.content === 'string'
+            )
+            || (privateData.project !== undefined && typeof privateData.project !== 'string')
+          ) {
+            throw new Error('The encrypted chat data is invalid.');
+          }
+
+          const unlockedConversation = {
+            ...conversation,
+            title: privateData.title,
+            model: privateData.model,
+            messages: privateData.messages,
+            locked: false,
+          };
+          if (privateData.project === undefined) delete unlockedConversation.project;
+          else unlockedConversation.project = privateData.project;
+          delete unlockedConversation.passwordSalt;
+          delete unlockedConversation.passwordIv;
+          delete unlockedConversation.encryptedData;
+          const nextConversations = conversations.map((item) =>
+            item.id === conversation.id ? unlockedConversation : item
+          );
+          if (!saveState(nextConversations, conversation.id)) {
+            throw new Error('Could not save the unlocked chat. Check available browser storage and try again.');
+          }
+          conversations = nextConversations;
+          currentConversationId = conversation.id;
+          selectedModel = models.includes(unlockedConversation.model)
+            ? unlockedConversation.model
+            : getDefaultModel();
+          unlockedConversation.model = selectedModel;
+          saveState();
+          renderModels();
+          renderRecentChats();
+          renderConversation();
+          updateComposerState();
+        }
+        passwordDialog.close();
+      } catch (error) {
+        console.error(`Could not ${mode} chat.`, error);
+        passwordError.textContent = error.message || `Could not ${mode} chat.`;
+      } finally {
+        passwordSubmit.disabled = false;
+      }
+    });
+
+    function closeChatMenu() {
+      if (!activeMenuTrigger) return;
+      const row = activeMenuTrigger.closest('.recent-chat-row');
+      activeMenuElement.classList.remove('open');
+      activeMenuElement.remove();
+      row.append(activeMenuElement);
+      activeMenuTrigger.setAttribute('aria-expanded', 'false');
+      activeMenuTrigger = null;
+      activeMenuElement = null;
+    }
+
+    function createMenuItem(label, icon, action, options = {}) {
+      const icons = {
+        pin: '<svg viewBox="0 0 20 20"><path d="m13 2 5 5-3 1-3 4 1 2-2 2-2-3-5 5-1-1 5-5-3-2 2-2 2 1 4-3z"/></svg>',
+        edit: '<svg viewBox="0 0 20 20"><path d="m3 14 10-10 3 3L6 17l-4 1z"/><path d="m11 6 3 3"/></svg>',
+        share: '<svg viewBox="0 0 20 20"><path d="M10 13V2"/><path d="m6 6 4-4 4 4"/><path d="M4 11v6a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-6"/></svg>',
+        lock: '<svg viewBox="0 0 20 20"><rect x="3" y="9" width="14" height="9" rx="2"/><path d="M6 9V6a4 4 0 0 1 8 0v3"/><path d="M10 12v3"/></svg>',
+        folder: '<svg viewBox="0 0 20 20"><path d="M2 5a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>',
+        archive: '<svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="4" rx="1"/><path d="M4 7v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7M8 10h4"/></svg>',
+        trash: '<svg viewBox="0 0 20 20"><path d="M3 5h14M8 5V3h4v2m3 0-1 12H6L5 5"/><path d="M8 8v6m4-6v6"/></svg>',
+      };
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = `chat-menu-item${options.danger ? ' danger' : ''}`;
+      item.setAttribute('role', 'menuitem');
+      const symbol = document.createElement('span');
+      symbol.className = 'chat-menu-icon';
+      symbol.setAttribute('aria-hidden', 'true');
+      if (icons[icon]) symbol.innerHTML = icons[icon];
+      else symbol.textContent = icon;
+      const text = document.createElement('span');
+      text.textContent = label;
+      item.append(symbol, text);
+      if (options.shortcut) {
+        item.setAttribute('data-shortcut', options.shortcut.toLowerCase());
+        const shortcut = document.createElement('span');
+        shortcut.className = 'chat-menu-shortcut';
+        shortcut.textContent = options.shortcut;
+        item.append(shortcut);
+      }
+      item.addEventListener('click', (event) => {
+        event.stopPropagation();
+        closeChatMenu();
+        action();
+      });
+      return item;
+    }
+
+    function deleteConversation(conversation) {
+      if (!window.confirm(`Delete "${conversation.title}"? This cannot be undone.`)) return;
+      const nextConversations = conversations.filter((item) => item.id !== conversation.id);
+      const nextActiveId = currentConversationId === conversation.id ? null : currentConversationId;
+      if (!saveState(nextConversations, nextActiveId)) return;
+      conversations = nextConversations;
+      currentConversationId = nextActiveId;
+      renderRecentChats();
+      renderConversation();
+      updateComposerState();
+    }
+
+    function buildConversationMenu(conversation) {
+      const menu = document.createElement('div');
+      menu.className = 'recent-chat-menu';
+      menu.setAttribute('role', 'menu');
+      menu.setAttribute('aria-label', `Actions for ${conversation.title}`);
+      const addItem = (label, icon, action, options = {}) => {
+        const item = createMenuItem(label, icon, action, options);
+        item.disabled = isSending;
+        return item;
+      };
+      if (conversation.locked) {
+        menu.append(addItem('Unlock', 'lock', () => showPasswordDialog(conversation, 'unlock')));
+        menu.append(addItem('Delete', 'trash', () => deleteConversation(conversation), { danger: true }));
+        return menu;
+      }
+      menu.append(addItem(conversation.pinned ? 'Unpin' : 'Pin', 'pin', () => {
+        conversation.pinned = !conversation.pinned;
+        saveState();
+        renderRecentChats();
+      }, { shortcut: conversation.pinned ? '' : 'P' }));
+      menu.append(addItem('Rename', 'edit', () => {
+        const title = window.prompt('Rename chat', conversation.title);
+        if (title === null) return;
+        const name = title.trim();
+        if (!name) {
+          window.alert('A chat name cannot be empty.');
+          return;
+        }
+        conversation.title = name;
+        saveState();
+        renderRecentChats();
+      }, { shortcut: 'R' }));
+      menu.append(addItem('Share', 'share', async () => {
+        const transcript = conversation.messages
+          .map((message) => `${message.role === 'user' ? 'You' : 'Assistant'}: ${message.content}`)
+          .join('\n\n');
+        const shareText = `${conversation.title}\n\n${transcript}`;
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: conversation.title, text: shareText });
+          } else if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(shareText);
+            storageStatus.textContent = 'Chat transcript copied to clipboard.';
+            window.setTimeout(() => { storageStatus.textContent = ''; }, 3000);
+          } else {
+            throw new Error('Sharing is not available in this browser.');
+          }
+        } catch (error) {
+          if (error.name !== 'AbortError') {
+            console.error('Could not share chat.', error);
+            storageStatus.textContent = error.message || 'Could not share chat.';
+          }
+        }
+      }));
+      menu.append(addItem('Lock', 'lock', () => showPasswordDialog(conversation, 'lock')));
+
+      const projectWrapper = document.createElement('div');
+      projectWrapper.className = 'project-menu';
+      const projectTrigger = document.createElement('button');
+      projectTrigger.type = 'button';
+      projectTrigger.className = 'chat-menu-item';
+      projectTrigger.disabled = isSending;
+      projectTrigger.setAttribute('role', 'menuitem');
+      projectTrigger.setAttribute('aria-haspopup', 'menu');
+      projectTrigger.setAttribute('aria-expanded', 'false');
+      projectTrigger.innerHTML = '<span class="chat-menu-icon" aria-hidden="true">▱</span><span>Move to project</span><span class="chat-menu-shortcut">›</span>';
+      const projectSubmenu = document.createElement('div');
+      projectSubmenu.className = 'project-submenu';
+      projectSubmenu.setAttribute('role', 'menu');
+      const projects = [...new Set(conversations.map((item) => item.project).filter(Boolean))].sort();
+      for (const project of projects) {
+        projectSubmenu.append(addItem(project, 'folder', () => {
+          conversation.project = project;
+          saveState();
+          renderRecentChats();
+        }));
+      }
+      projectSubmenu.append(addItem('New project…', '+', () => {
+        const project = window.prompt('Project name');
+        if (project === null) return;
+        const name = project.trim();
+        if (!name) {
+          window.alert('Enter a project name.');
+          return;
+        }
+        conversation.project = name;
+        saveState();
+        renderRecentChats();
+      }));
+      if (conversation.project) {
+        projectSubmenu.append(addItem('Remove from project', '×', () => {
+          delete conversation.project;
+          saveState();
+          renderRecentChats();
+        }));
+      }
+      projectTrigger.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const isOpen = projectWrapper.classList.toggle('open');
+        projectTrigger.setAttribute('aria-expanded', String(isOpen));
+      });
+      projectWrapper.append(projectTrigger, projectSubmenu);
+      menu.append(projectWrapper);
+
+      const divider = document.createElement('div');
+      divider.className = 'menu-divider';
+      divider.setAttribute('role', 'separator');
+      menu.append(divider);
+      menu.append(addItem(conversation.archived ? 'Unarchive' : 'Archive', 'archive', () => {
+        conversation.archived = !conversation.archived;
+        if (conversation.archived && currentConversationId === conversation.id) currentConversationId = null;
+        saveState();
+        renderRecentChats();
+        renderConversation();
+        updateComposerState();
+      }, { shortcut: conversation.archived ? '' : 'A' }));
+      menu.append(addItem('Delete', 'trash', () => deleteConversation(conversation), { danger: true }));
+      return menu;
+    }
+
+    function renderConversationRow(conversation) {
+      const row = document.createElement('div');
+      row.className = `recent-chat-row${conversation.id === currentConversationId ? ' active' : ''}`;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `recent-chat${conversation.id === currentConversationId ? ' active' : ''}`;
+      button.setAttribute('aria-current', conversation.id === currentConversationId ? 'true' : 'false');
+      button.disabled = isSending;
+
+      const title = document.createElement('span');
+      title.className = 'recent-title';
+      title.textContent = `${conversation.locked ? '▣ ' : ''}${conversation.title}`;
+      const meta = document.createElement('span');
+      meta.className = 'recent-chat-meta';
+      meta.textContent = conversation.locked
+        ? 'Password protected'
+        : [conversation.project, conversation.model || 'No model selected'].filter(Boolean).join(' · ');
+      button.append(title, meta);
+      button.addEventListener('click', () => {
+        if (isSending) return;
+        if (conversation.locked) {
+          showPasswordDialog(conversation, 'unlock');
+          return;
+        }
+        currentConversationId = conversation.id;
+        selectedModel = models.includes(conversation.model) ? conversation.model : getDefaultModel();
+        conversation.model = selectedModel;
+        saveState();
+        renderModels();
+        renderRecentChats();
+        renderConversation();
+        updateComposerState();
+      });
+
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'recent-chat-menu-toggle';
+      trigger.setAttribute('aria-label', `Actions for ${conversation.title}`);
+      trigger.setAttribute('aria-haspopup', 'menu');
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.disabled = isSending;
+      trigger.title = 'Chat actions';
+      trigger.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><circle cx="4" cy="9" r="1.25"/><circle cx="9" cy="9" r="1.25"/><circle cx="14" cy="9" r="1.25"/></svg>';
+      const menu = buildConversationMenu(conversation);
+      trigger.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (activeMenuTrigger === trigger) {
+          closeChatMenu();
+          return;
+        }
+        closeChatMenu();
+        activeMenuTrigger = trigger;
+        activeMenuElement = menu;
+        trigger.setAttribute('aria-expanded', 'true');
+        menu.classList.add('open');
+        document.body.append(menu);
+        const triggerRect = trigger.getBoundingClientRect();
+        const menuRect = menu.getBoundingClientRect();
+        const top = Math.max(8, Math.min(triggerRect.bottom - menuRect.height, window.innerHeight - menuRect.height - 8));
+        const left = Math.max(8, Math.min(triggerRect.right - menuRect.width, window.innerWidth - menuRect.width - 8));
+        menu.style.top = `${top}px`;
+        menu.style.left = `${left}px`;
+      });
+      menu.addEventListener('click', (event) => event.stopPropagation());
+      row.append(button, trigger, menu);
+      return row;
+    }
+
+    function createConversation(model) {
+      const conversation = {
+        id: crypto.randomUUID(),
+        title: 'New chat',
+        model,
+        messages: [],
+        updatedAt: Date.now(),
+      };
+      conversations.unshift(conversation);
+      currentConversationId = conversation.id;
+      saveState();
+      return conversation;
+    }
+
+    function getDefaultModel() {
+      return models.includes('qwen2.5:1.5b') ? 'qwen2.5:1.5b' : (models[0] || '');
+    }
+
+    function showWelcome() {
+      messagesElement.replaceChildren();
+      const welcome = document.createElement('div');
+      welcome.className = 'welcome';
+      const mark = document.createElement('div');
+      mark.className = 'welcome-mark';
+      mark.textContent = '✳';
+      const title = document.createElement('h1');
+      title.textContent = 'What would you like to explore?';
+      const description = document.createElement('p');
+      description.textContent = selectedModel
+        ? `Start a conversation with ${selectedModel}.`
+        : 'Choose an installed model to get started.';
+      welcome.append(mark, title, description);
+      messagesElement.append(welcome);
+    }
+
+    function renderConversation() {
+      messagesElement.replaceChildren();
+      const conversation = getCurrentConversation();
+      if (!conversation || !conversation.messages.length) {
+        showWelcome();
+        return;
+      }
+      for (const message of conversation.messages) {
+        addMessage(message.role, message.content);
+      }
+    }
+
+    function renderRecentChats() {
+      closeChatMenu();
+      pinnedChatList.replaceChildren();
+      chatList.replaceChildren();
+      archivedChatList.replaceChildren();
+      const query = chatSearchInput.value.trim().toLowerCase();
+      const matchesSearch = (conversation) => {
+        if (!query) return true;
+        const searchableText = conversation.locked
+          ? 'locked chat password protected'
+          : [
+            conversation.title,
+            conversation.model,
+            conversation.project,
+            ...conversation.messages.map((message) => message.content),
+          ].join(' ').toLowerCase();
+        return searchableText.includes(query);
+      };
+      const pinnedConversations = conversations.filter((conversation) =>
+        !conversation.archived && conversation.pinned && matchesSearch(conversation)
+      );
+      const recentConversations = conversations.filter((conversation) =>
+        !conversation.archived && !conversation.pinned && matchesSearch(conversation)
+      );
+      const archivedConversations = conversations.filter((conversation) =>
+        conversation.archived && matchesSearch(conversation)
+      );
+
+      if (!pinnedConversations.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-models';
+        empty.textContent = query ? 'No matching pinned chats.' : 'No pinned chats.';
+        pinnedChatList.append(empty);
+      } else {
+        pinnedConversations.sort((a, b) => b.updatedAt - a.updatedAt);
+        for (const conversation of pinnedConversations) {
+          pinnedChatList.append(renderConversationRow(conversation));
+        }
+      }
+
+      if (!recentConversations.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-models';
+        empty.textContent = query ? 'No matching recent chats.' : 'No recent chats.';
+        chatList.append(empty);
+      }
+
+      recentConversations.sort((a, b) => b.updatedAt - a.updatedAt);
+      for (const conversation of recentConversations) {
+        chatList.append(renderConversationRow(conversation));
+      }
+
+      if (!archivedConversations.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-models';
+        empty.textContent = query ? 'No matching archived chats.' : 'No archived chats.';
+        archivedChatList.append(empty);
+      } else {
+        archivedConversations.sort((a, b) => b.updatedAt - a.updatedAt);
+        for (const conversation of archivedConversations) {
+          archivedChatList.append(renderConversationRow(conversation));
+        }
+      }
+    }
+
+    function updateComposerState() {
+      const locked = Boolean(getCurrentConversation()?.locked);
+      input.disabled = locked || isSending;
+      send.disabled = locked || isSending;
+      input.placeholder = locked ? 'Unlock this chat to continue...' : 'Message Ollama...';
+    }
+
+    document.addEventListener('click', (event) => {
+      if (!event.target.closest('.recent-chat-row')) closeChatMenu();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && activeMenuTrigger) {
+        const trigger = activeMenuTrigger;
+        closeChatMenu();
+        trigger.focus();
+        return;
+      }
+      if (activeMenuElement && ['p', 'r', 'a'].includes(event.key.toLowerCase())) {
+        const item = activeMenuElement.querySelector(`[data-shortcut="${event.key.toLowerCase()}"]`);
+        if (item && !item.disabled) {
+          event.preventDefault();
+          item.click();
+        }
+      }
+    });
+
+    function renderModels() {
+      modelList.replaceChildren();
+      if (!models.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-models';
+        empty.textContent = 'No models found. Pull a model with Ollama first.';
+        modelList.append(empty);
+        currentModelLabel.textContent = 'No model installed';
+        return;
+      }
+
+      for (const model of models) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.disabled = isSending;
+        button.className = `model-button${model === selectedModel ? ' active' : ''}`;
+        button.setAttribute('aria-pressed', String(model === selectedModel));
+        const dot = document.createElement('span');
+        dot.className = 'model-dot';
+        const name = document.createElement('span');
+        name.className = 'model-name';
+        name.textContent = model;
+        button.append(dot, name);
+        button.addEventListener('click', () => {
+          if (model === selectedModel || isSending) return;
+          selectedModel = model;
+          const conversation = getCurrentConversation();
+          if (conversation) {
+            conversation.model = model;
+            conversation.updatedAt = Date.now();
+            saveState();
+            renderRecentChats();
+          }
+          renderModels();
+          const currentConversation = getCurrentConversation();
+          if (!currentConversation || !currentConversation.messages.length) showWelcome();
+        });
+        modelList.append(button);
+      }
+      currentModelLabel.textContent = selectedModel;
+    }
+
+    function addMessage(role, content, isError = false) {
+      messagesElement.querySelector('.welcome')?.remove();
+      const row = document.createElement('article');
+      row.className = `message ${role}${isError ? ' error' : ''}`;
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar';
+      avatar.textContent = role === 'user' ? 'You' : 'AI';
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.textContent = content;
+      row.append(avatar, bubble);
+      messagesElement.append(row);
+      row.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      return bubble;
+    }
+
+    document.querySelector('#new-chat').addEventListener('click', () => {
+      if (isSending) return;
+      createConversation(selectedModel);
+      renderModels();
+      renderRecentChats();
+      renderConversation();
+      updateComposerState();
+      input.value = '';
+      input.style.height = 'auto';
+      input.focus();
+    });
+
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const content = input.value.trim();
+      if (!content || !selectedModel || isSending || getCurrentConversation()?.locked) return;
+
+      const conversation = getCurrentConversation() || createConversation(selectedModel);
+      conversation.model = selectedModel;
+      conversation.messages.push({ role: 'user', content });
+      addMessage('user', content);
+      input.value = '';
+      input.style.height = 'auto';
+      isSending = true;
+      updateComposerState();
+      renderRecentChats();
+      const responseBubble = addMessage('assistant', 'Thinking...');
+
+      try {
+        const response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: selectedModel, messages: conversation.messages }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'The request failed.');
+        responseBubble.textContent = result.content;
+        conversation.messages.push({ role: 'assistant', content: result.content });
+        if (conversation.title === 'New chat') {
+          conversation.title = content.length > 48 ? `${content.slice(0, 48)}…` : content;
+        }
+        conversation.updatedAt = Date.now();
+        saveState();
+        renderRecentChats();
+      } catch (error) {
+        responseBubble.parentElement.classList.add('error');
+        responseBubble.textContent = error.message;
+        conversation.messages.pop();
+        saveState();
+        renderRecentChats();
+      } finally {
+        isSending = false;
+        updateComposerState();
+        renderRecentChats();
+        input.focus();
+      }
+    });
+
+    input.addEventListener('input', () => {
+      input.style.height = 'auto';
+      input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+    });
+
+    chatSearchInput.addEventListener('input', renderRecentChats);
+
+    async function loadModels() {
+      try {
+        const response = await fetch('/api/models');
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Could not load models.');
+        models = result.models;
+        const defaultModel = getDefaultModel();
+        let conversation = getCurrentConversation();
+        if (!conversation) {
+          conversation = createConversation(defaultModel);
+        } else if (conversation.model && models.includes(conversation.model)) {
+          selectedModel = conversation.model;
+        } else {
+          selectedModel = defaultModel;
+          conversation.model = defaultModel;
+          saveState();
+        }
+        selectedModel = conversation.model || defaultModel;
+        renderModels();
+        renderRecentChats();
+        renderConversation();
+        updateComposerState();
+      } catch (error) {
+        modelList.replaceChildren();
+        const message = document.createElement('div');
+        message.className = 'empty-models';
+        message.textContent = error.message;
+        modelList.append(message);
+        currentModelLabel.textContent = 'Could not load models';
+        showWelcome();
+        updateComposerState();
+      }
+    }
+
+    renderRecentChats();
+    loadModels();
+  </script>
+</body>
+</html>
